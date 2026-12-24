@@ -3,7 +3,9 @@
   "extends": ["config:recommended"],
   "timezone": "Europe/London",
   "platformCommit": "enabled",
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "prConcurrentLimit": 10,
   "prHourlyLimit": 0,
   "semanticCommits": "enabled",
