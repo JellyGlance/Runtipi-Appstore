@@ -1,0 +1,23 @@
+{
+  "name": "jellyglance-runtipi-appstore",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runtipi app store for JellyGlance",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JellyGlance/Runtipi-Appstore.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "sync": "node scripts/sync.mjs",
+    "render": "node scripts/render-compose.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0"
+  }
+}

@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Runtipi schemas, id/port/version rules, ${VAR} sources, logo size and canonical layout.
+      # On pull requests, changed apps must also bump tipi_version over the base branch.
+      - name: Validate
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            npm run validate -- --base "$BASE_REF"
+          else
+            npm run validate
+          fi
+
+  install:
+    name: Install test (${{ matrix.app }})
+    needs: [validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [jellyglance]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Renders the Runtipi compose file the way an install would (generated secrets,
+      # APP_DATA_DIR volumes) and waits for every container's health check.
+      - name: Render compose file
+        env:
+          APP: ${{ matrix.app }}
+        run: node scripts/render-compose.mjs "$APP" "$RUNNER_TEMP/$APP"
+      - name: Start app
+        working-directory: ${{ runner.temp }}/${{ matrix.app }}
+        run: |
+          docker compose -f docker-compose.json --env-file .env config --quiet
+          docker compose -f docker-compose.json --env-file .env up -d --wait --wait-timeout 300
+      - name: Restart keeps data
+        working-directory: ${{ runner.temp }}/${{ matrix.app }}
+        run: |
+          docker compose -f docker-compose.json --env-file .env down
+          docker compose -f docker-compose.json --env-file .env up -d --wait --wait-timeout 300
+      - name: Show status and logs
+        if: always()
+        working-directory: ${{ runner.temp }}/${{ matrix.app }}
+        run: |
+          docker compose -f docker-compose.json --env-file .env ps
+          docker compose -f docker-compose.json --env-file .env logs --tail 100
+      - name: Stop app
+        if: always()
+        working-directory: ${{ runner.temp }}/${{ matrix.app }}
+        run: docker compose -f docker-compose.json --env-file .env down -v

@@ -1,0 +1,127 @@
+# Finish Renovate image bumps so Runtipi actually offers them to installed users.
+#
+# Renovate only edits the image tag in docker-compose.json. This runs `npm run sync`
+# on the PR branch, which sets config.json `version` to the new tag and bumps
+# `tipi_version` / `updated_at`, then commits the result back to the branch as the
+# JellyGlance Security Bot (a signed API commit, like Renovate's own platformCommit
+# commits, so Renovate keeps managing the branch). CI then re-runs on that commit and
+# automerge-security-bot.yml merges it once everything is green.
+#
+# Scope: same-repo renovate/* branches opened by jellyglance-security-bot[bot] only.
+#
+# Two jobs so PR-branch code never runs next to a secret:
+#   compute: runs scripts/sync.mjs from the PR branch (Node built-ins only, no npm install)
+#            with no secrets, and hands the changed files over as a job output.
+#   commit:  checks out only the default branch's .github/actions, mints the bot token,
+#            accepts nothing but apps/<id>/config.json and docker-compose.json, and commits.
+name: Sync app version
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-app-version-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compute:
+    name: Compute version sync
+    if: >-
+      github.event.pull_request.user.login == 'jellyglance-security-bot[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'renovate/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changes: ${{ steps.sync.outputs.changes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Run sync
+        id: sync
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: |
+          node scripts/sync.mjs --base "$BASE_REF"
+          # {"path": "<base64 contents>", ...} for every changed file; {} when nothing changed.
+          # shellcheck disable=SC2016 # the Node snippet is single-quoted on purpose
+          git diff --name-only -z | node -e '
+            const fs = require("node:fs");
+            const files = fs.readFileSync(0, "utf8").split("\0").filter(Boolean);
+            const out = Object.fromEntries(files.map((f) => [f, fs.readFileSync(f).toString("base64")]));
+            console.log(`changes=${JSON.stringify(out)}`);
+            console.error(files.length ? files.join("\n") : "Nothing to commit.");
+          ' >> "$GITHUB_OUTPUT"
+
+  commit:
+    name: Commit version sync
+    needs: [compute]
+    if: needs.compute.outputs.changes != '{}' && needs.compute.outputs.changes != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout bot action (default branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      - name: Mint JellyGlance Security Bot token
+        id: bot
+        uses: ./.github/actions/mint-bot-token
+        with:
+          bot-name: JellyGlance Security Bot
+          app-id: ${{ secrets.SECURITY_BOT_APP_ID }}
+          private-key: ${{ secrets.SECURITY_BOT_PRIVATE_KEY }}
+
+      - name: Commit to the PR branch
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CHANGES: ${{ needs.compute.outputs.changes }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        with:
+          github-token: ${{ steps.bot.outputs.token }}
+          script: |
+            const allowed = /^apps\/[a-z0-9-]+\/(config|docker-compose)\.json$/;
+            const changes = JSON.parse(process.env.CHANGES);
+            const additions = [];
+            for (const [path, contents] of Object.entries(changes)) {
+              if (!allowed.test(path)) {
+                core.setFailed(`Refusing to commit ${path}: only apps/<id>/config.json and docker-compose.json may be synced.`);
+                return;
+              }
+              // Must still be the JSON the sync script writes.
+              JSON.parse(Buffer.from(contents, 'base64').toString('utf8'));
+              additions.push({ path, contents });
+            }
+            const { owner, repo } = context.repo;
+            // expectedHeadOid makes this fail (instead of overwriting) if Renovate pushed meanwhile;
+            // the newer push triggers another run.
+            const result = await github.graphql(
+              `mutation($input: CreateCommitOnBranchInput!) {
+                createCommitOnBranch(input: $input) { commit { oid } }
+              }`,
+              {
+                input: {
+                  branch: { repositoryNameWithOwner: `${owner}/${repo}`, branchName: process.env.BRANCH },
+                  expectedHeadOid: process.env.HEAD_SHA,
+                  message: { headline: 'chore(deps): sync app version and tipi_version' },
+                  fileChanges: { additions },
+                },
+              },
+            );
+            core.notice(`Committed ${additions.map((a) => a.path).join(', ')} as ${result.createCommitOnBranch.commit.oid.slice(0, 7)}`);

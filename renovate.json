@@ -1,0 +1,59 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/London",
+  "platformCommit": "enabled",
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 0,
+  "semanticCommits": "enabled",
+  "rebaseWhen": "conflicted",
+  "minimumReleaseAge": "3 days",
+  "enabledManagers": ["custom.regex", "npm", "github-actions"],
+  "customManagers": [
+    {
+      "description": "Container images in Runtipi docker-compose.json files. scripts/sync.mjs (run by sync-app-version.yml) then updates config.json.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^apps/[^/]+/docker-compose\\.json$/"],
+      "matchStrings": ["\"image\": \"(?<depName>[^\":@]+):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?\""],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": ["custom.regex"],
+      "addLabels": ["dependencies", "docker"],
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "JellyGlance: stable releases only (the registry also has v-prefixed and -beta.N tags). No release-age wait: these are our own releases, already gated by the Server release pipeline.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["ghcr.io/jellyglance/server"],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Keep Postgres on major 18. Moving an install between majors needs a dump and restore, so it is a manual, documented change. 18.x tags are not offered either: the floating 18-alpine tag already tracks them.",
+      "matchPackageNames": ["postgres"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["npm"],
+      "addLabels": ["dependencies", "npm"],
+      "groupName": "npm",
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "deps-dev"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "addLabels": ["dependencies", "github-actions"],
+      "pinDigests": true
+    },
+    {
+      "description": "Label major updates so automerge-security-bot.yml leaves them for a person to review.",
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["major-update"]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "$schema": "https://schemas.runtipi.io/v2/dynamic-compose.json",
+  "schemaVersion": 2,
+  "services": [
+    {
+      "name": "jellyglance",
+      "image": "ghcr.io/jellyglance/server:1.4.4",
+      "isMain": true,
+      "internalPort": 3000,
+      "environment": [
+        {
+          "key": "POSTGRES_USER",
+          "value": "jellyglance"
+        },
+        {
+          "key": "POSTGRES_PASSWORD",
+          "value": "${JELLYGLANCE_DB_PASSWORD}"
+        },
+        {
+          "key": "POSTGRES_IP",
+          "value": "jellyglance-db"
+        },
+        {
+          "key": "POSTGRES_PORT",
+          "value": "5432"
+        },
+        {
+          "key": "POSTGRES_DB",
+          "value": "jellyglance"
+        },
+        {
+          "key": "JWT_SECRET",
+          "value": "${JELLYGLANCE_JWT_SECRET}"
+        },
+        {
+          "key": "TZ",
+          "value": "${TZ}"
+        },
+        {
+          "key": "CONFIG_DIR",
+          "value": "/app/config"
+        },
+        {
+          "key": "BACKUP_DIR",
+          "value": "/app/backups"
+        }
+      ],
+      "volumes": [
+        {
+          "hostPath": "${APP_DATA_DIR}/data/config",
+          "containerPath": "/app/config"
+        },
+        {
+          "hostPath": "${APP_DATA_DIR}/data/backups",
+          "containerPath": "/app/backups"
+        }
+      ],
+      "dependsOn": {
+        "jellyglance-db": {
+          "condition": "service_healthy"
+        }
+      }
+    },
+    {
+      "name": "jellyglance-db",
+      "image": "postgres:18-alpine",
+      "shmSize": "1gb",
+      "environment": [
+        {
+          "key": "POSTGRES_USER",
+          "value": "jellyglance"
+        },
+        {
+          "key": "POSTGRES_PASSWORD",
+          "value": "${JELLYGLANCE_DB_PASSWORD}"
+        },
+        {
+          "key": "POSTGRES_DB",
+          "value": "jellyglance"
+        }
+      ],
+      "volumes": [
+        {
+          "hostPath": "${APP_DATA_DIR}/data/postgres",
+          "containerPath": "/var/lib/postgresql"
+        }
+      ],
+      "healthCheck": {
+        "test": "pg_isready --dbname=jellyglance --username=jellyglance",
+        "interval": "10s",
+        "timeout": "5s",
+        "retries": 5
+      }
+    }
+  ]
+}

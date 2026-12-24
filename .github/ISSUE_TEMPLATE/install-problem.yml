@@ -1,0 +1,62 @@
+name: Install or update problem
+description: JellyGlance won't install, start or update from this Runtipi store.
+title: "[Runtipi]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for the Runtipi app definition (install, ports, volumes, updates), not JellyGlance features.
+        Remove passwords, API keys and other private details from logs before posting them.
+  - type: input
+    id: runtipi-version
+    attributes:
+      label: Runtipi version
+      placeholder: e.g. v4.5.0
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: JellyGlance version shown in Runtipi
+      placeholder: e.g. 1.4.4
+    validations:
+      required: true
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Architecture
+      options:
+        - amd64
+        - arm64
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: What went wrong?
+      options:
+        - Install fails
+        - App installs but won't start
+        - Update fails or loses data
+        - Can't reach the web UI
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add the store
+        2. Install JellyGlance
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Runtipi app logs for jellyglance and jellyglance-db.
+      render: shell

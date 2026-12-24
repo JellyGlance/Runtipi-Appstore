@@ -1,0 +1,79 @@
+# Mint a JellyGlance GitHub App token. There is no github-actions[bot] fallback:
+# if the app secrets are missing or the app is not installed, the step fails,
+# or, with required: "false", outputs using-bot=false and an empty token so the
+# caller can skip its write steps.
+#
+# Secrets expected per bot (create matching GitHub Apps first):
+#   CHECK_BOT_APP_ID / CHECK_BOT_PRIVATE_KEY         → JellyGlance Check Bot
+#   SECURITY_BOT_APP_ID / SECURITY_BOT_PRIVATE_KEY   → JellyGlance Security Bot
+#   BUILD_BOT_APP_ID / BUILD_BOT_PRIVATE_KEY         → JellyGlance Build Bot
+#   PUBLISH_BOT_APP_ID / PUBLISH_BOT_PRIVATE_KEY     → JellyGlance Publish Bot
+#   RELEASE_BOT_APP_ID / RELEASE_BOT_PRIVATE_KEY     → JellyGlance Release Bot
+#   DOCS_BOT_APP_ID / DOCS_BOT_PRIVATE_KEY           → JellyGlance Docs Bot
+name: Mint JellyGlance bot token
+description: Create a GitHub App installation token for a JellyGlance bot (no GITHUB_TOKEN fallback)
+
+inputs:
+  app-id:
+    description: GitHub App ID for this bot
+    required: false
+    default: ""
+  private-key:
+    description: GitHub App private key PEM for this bot
+    required: false
+    default: ""
+  bot-name:
+    description: Human-readable bot name for notices
+    required: true
+  required:
+    description: Fail when no app token can be minted ("true"), or report using-bot=false ("false")
+    required: false
+    default: "true"
+
+outputs:
+  token:
+    description: GitHub App installation token
+    value: ${{ steps.resolve.outputs.token }}
+  app-slug:
+    description: App slug
+    value: ${{ steps.app.outputs.app-slug }}
+  using-bot:
+    description: true when the GitHub App token was minted
+    value: ${{ steps.resolve.outputs.using-bot }}
+
+runs:
+  using: composite
+  steps:
+    - name: Create GitHub App token
+      id: app
+      if: ${{ inputs.app-id != '' && inputs.private-key != '' }}
+      continue-on-error: ${{ inputs.required == 'false' }}
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+      with:
+        app-id: ${{ inputs.app-id }}
+        private-key: ${{ inputs.private-key }}
+
+    - name: Resolve token
+      id: resolve
+      shell: bash
+      env:
+        APP_TOKEN: ${{ steps.app.outputs.token }}
+        BOT_NAME: ${{ inputs.bot-name }}
+        APP_OUTCOME: ${{ steps.app.outcome }}
+        REQUIRED: ${{ inputs.required }}
+      run: |
+        set -euo pipefail
+        if [ "${APP_OUTCOME:-skipped}" != "success" ] || [ -z "${APP_TOKEN:-}" ]; then
+          if [ "${REQUIRED}" = "false" ]; then
+            echo "using-bot=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${BOT_NAME} is not configured; skipping. Not falling back to github-actions[bot]."
+            exit 0
+          fi
+          echo "::error::${BOT_NAME} app credentials are missing or invalid, or the app is not installed on this repository. Not falling back to github-actions[bot]."
+          exit 1
+        fi
+        {
+          echo "token=${APP_TOKEN}"
+          echo "using-bot=true"
+        } >> "$GITHUB_OUTPUT"
+        echo "Authenticated as ${BOT_NAME}"

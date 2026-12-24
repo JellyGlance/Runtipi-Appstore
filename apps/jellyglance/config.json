@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schemas.runtipi.io/v2/app-info.json",
+  "name": "JellyGlance",
+  "id": "jellyglance",
+  "available": true,
+  "port": 8790,
+  "exposable": true,
+  "dynamic_config": true,
+  "tipi_version": 1,
+  "version": "1.4.4",
+  "categories": [
+    "media"
+  ],
+  "description": "A self-hosted dashboard for Jellyfin and Emby: live sessions, watch history, statistics, requests, downloads and the apps around your media server, in one place.",
+  "short_desc": "Dashboard and statistics for Jellyfin and Emby.",
+  "author": "JellyGlance",
+  "source": "https://github.com/JellyGlance/Server",
+  "website": "https://jellyglance.com",
+  "form_fields": [
+    {
+      "type": "random",
+      "label": "Database password",
+      "min": 32,
+      "env_variable": "JELLYGLANCE_DB_PASSWORD"
+    },
+    {
+      "type": "random",
+      "label": "JWT secret",
+      "min": 64,
+      "env_variable": "JELLYGLANCE_JWT_SECRET"
+    }
+  ],
+  "supported_architectures": [
+    "amd64",
+    "arm64"
+  ],
+  "created_at": 1798078108232,
+  "updated_at": 1798078108232,
+  "min_tipi_version": "4.5.0"
+}

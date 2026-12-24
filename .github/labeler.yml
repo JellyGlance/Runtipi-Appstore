@@ -1,0 +1,46 @@
+# Path-based PR labels (actions/labeler v5+)
+app:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "apps/**/config.json"
+          - "apps/**/docker-compose.json"
+          - "apps/**/metadata/description.md"
+
+assets:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "apps/**/metadata/*.jpg"
+          - "apps/**/metadata/*.png"
+
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "*.md"
+
+tooling:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "scripts/**"
+          - "package.json"
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "renovate.json"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "package.json"
+          - "package-lock.json"
+
+security:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*secret*"
+          - "**/security*"
+          - "SECURITY.md"
+          - ".github/workflows/codeql.yml"
+          - ".github/workflows/scorecard.yml"
+          - ".github/workflows/security-alert-issues.yml"
