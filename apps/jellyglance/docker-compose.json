@@ -4,7 +4,7 @@
   "services": [
     {
       "name": "jellyglance",
-      "image": "ghcr.io/jellyglance/server:1.4.4",
+      "image": "ghcr.io/jellyglance/server:1.4.5",
       "isMain": true,
       "internalPort": 3000,
       "environment": [
