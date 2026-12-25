@@ -6,8 +6,8 @@
   "port": 8790,
   "exposable": true,
   "dynamic_config": true,
-  "tipi_version": 1,
-  "version": "1.4.4",
+  "tipi_version": 2,
+  "version": "1.4.5",
   "categories": [
     "media"
   ],
@@ -35,6 +35,6 @@
     "arm64"
   ],
   "created_at": 1798078108232,
-  "updated_at": 1798078108232,
+  "updated_at": 1798212589056,
   "min_tipi_version": "4.5.0"
 }
